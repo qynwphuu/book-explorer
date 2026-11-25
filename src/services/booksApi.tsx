@@ -1,5 +1,14 @@
+import { isOnline } from "./network"
+
+async function apiFetch(url: string) {
+  if (!(await isOnline())) {
+    throw new Error("You're offline. Check your internet connection and try again.");
+  }
+  return fetch(url);
+}
+
 export async function searchBooks(query: string) {
-  const response = await fetch(
+  const response = await apiFetch(
     `https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&limit=20&fields=key,title,author_name,cover_i,first_publish_year,subject,ratings_average,number_of_pages_median,language`,
   );
 
@@ -20,7 +29,7 @@ export async function searchBooks(query: string) {
 }
 
 export async function getTrendingBooks() {
-  const response = await fetch(
+  const response = await apiFetch(
     "https://openlibrary.org/trending/weekly.json?limit=10",
   );
   if (!response.ok) {
@@ -31,7 +40,7 @@ export async function getTrendingBooks() {
 }
 
 export async function getBookDescription(key: string) {
-  const response = await fetch(`https://openlibrary.org${key}.json?limit=1`);
+  const response = await apiFetch(`https://openlibrary.org${key}.json?limit=1`);
   if (!response.ok) {
     throw new Error("Could not load the description.");
   }
@@ -44,7 +53,7 @@ export async function getBookDescription(key: string) {
 }
 
 export async function getNewBooks() {
-  const response = await fetch(
+  const response = await apiFetch(
     `https://openlibrary.org/search.json?q=${encodeURIComponent(
       "first_publish_year:[2025 TO 2026]"
     )}&sort=new&limit=30&fields=key,title,author_name,cover_i,first_publish_year,subject,ratings_average,number_of_pages_median,language`
@@ -56,3 +65,5 @@ export async function getNewBooks() {
   // keep only books with a cover, so the list looks good
   return (data.docs ?? []).filter((b: any) => b.cover_i).slice(0, 6);
 }
+
+
