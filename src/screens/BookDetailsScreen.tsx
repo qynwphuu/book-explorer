@@ -1,9 +1,19 @@
 import React, { useState, useEffect } from "react";
-import { View, Text, Image, Button, ScrollView, Linking, StyleSheet } from "react-native";
+import {
+  View,
+  Text,
+  Image,
+  Button,
+  ScrollView,
+  Linking,
+  StyleSheet,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { getBookDescription } from "../services/booksApi";
 import { saveBook } from "../database/database";
 import { colors } from "../theme";
+import * as Speech from "expo-speech";
+import * as Haptics from "expo-haptics";
 
 const LANGUAGES: Record<string, string> = {
   eng: "English",
@@ -33,7 +43,13 @@ function Stars({ rating }: { rating: number }) {
       {[1, 2, 3, 4, 5].map((i) => (
         <Ionicons
           key={i}
-          name={rating >= i ? "star" : rating >= i - 0.5 ? "star-half" : "star-outline"}
+          name={
+            rating >= i
+              ? "star"
+              : rating >= i - 0.5
+                ? "star-half"
+                : "star-outline"
+          }
           size={16}
           color="#f5a623"
         />
@@ -57,6 +73,7 @@ export default function BookDetailsScreen({ route }: any) {
   const [saved, setSaved] = useState(false);
   const [description, setDescription] = useState("");
   const [expanded, setExpanded] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
 
   const showToggle = description.length > 400;
   const category: string | undefined = book.subject?.[0];
@@ -67,11 +84,33 @@ export default function BookDetailsScreen({ route }: any) {
       .catch(() => setDescription(""));
   }, []);
 
+  // stop reading aloud when you leave the screen
+  useEffect(() => {
+    return () => {
+      Speech.stop();
+    };
+  }, []);
+
+  function toggleSpeech() {
+    if (speaking) {
+      Speech.stop();
+      setSpeaking(false);
+    } else {
+      Speech.speak(description, {
+        onDone: () => setSpeaking(false),
+        onStopped: () => setSpeaking(false),
+      });
+      setSpeaking(true);
+    }
+  }
+
   return (
     <ScrollView contentContainerStyle={styles.container}>
       {book.cover_i && (
         <Image
-          source={{ uri: `https://covers.openlibrary.org/b/id/${book.cover_i}-L.jpg` }}
+          source={{
+            uri: `https://covers.openlibrary.org/b/id/${book.cover_i}-L.jpg`,
+          }}
           style={styles.cover}
         />
       )}
@@ -90,7 +129,10 @@ export default function BookDetailsScreen({ route }: any) {
       {book.ratings_average ? <Stars rating={book.ratings_average} /> : null}
 
       <View style={styles.statsRow}>
-        <Stat label="Pages" value={book.number_of_pages_median?.toString() ?? "-"} />
+        <Stat
+          label="Pages"
+          value={book.number_of_pages_median?.toString() ?? "-"}
+        />
         <Stat label="Language" value={languageName(book)} />
         <Stat label="Year" value={book.first_publish_year?.toString() ?? "-"} />
       </View>
@@ -106,6 +148,14 @@ export default function BookDetailsScreen({ route }: any) {
         />
       )}
 
+      {description !== "" && (
+        <Button
+          title={speaking ? "Stop listening" : "Listen to description"}
+          color={colors.accent}
+          onPress={toggleSpeech}
+        />
+      )}
+
       <View style={styles.buttons}>
         <Button
           title={saved ? "Saved!" : "Save to library"}
@@ -113,6 +163,7 @@ export default function BookDetailsScreen({ route }: any) {
           disabled={saved}
           onPress={async () => {
             await saveBook(book);
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             setSaved(true);
           }}
         />
@@ -127,7 +178,11 @@ export default function BookDetailsScreen({ route }: any) {
 }
 
 const styles = StyleSheet.create({
-  container: { alignItems: "center", padding: 20, backgroundColor: colors.card },
+  container: {
+    alignItems: "center",
+    padding: 20,
+    backgroundColor: colors.card,
+  },
   cover: { width: 200, height: 300, borderRadius: 10, marginBottom: 16 },
   pill: {
     borderWidth: 1,
@@ -140,11 +195,26 @@ const styles = StyleSheet.create({
     maxWidth: 220,
     overflow: "hidden",
   },
-  title: { fontSize: 24, fontWeight: "bold", textAlign: "center", color: colors.text },
+  title: {
+    fontSize: 24,
+    fontWeight: "bold",
+    textAlign: "center",
+    color: colors.text,
+  },
   author: { fontSize: 16, color: colors.mutedText, marginVertical: 6 },
-  stars: { flexDirection: "row", alignItems: "center", gap: 2, marginBottom: 4 },
+  stars: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    marginBottom: 4,
+  },
   ratingText: { marginLeft: 6, color: colors.text },
-  statsRow: { flexDirection: "row", gap: 10, marginVertical: 16, alignSelf: "stretch" },
+  statsRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginVertical: 16,
+    alignSelf: "stretch",
+  },
   stat: {
     flex: 1,
     alignItems: "center",
@@ -154,7 +224,13 @@ const styles = StyleSheet.create({
   },
   statLabel: { color: colors.mutedText, marginBottom: 4, fontSize: 12 },
   statValue: { fontSize: 16, fontWeight: "bold", color: colors.text },
-  heading: { alignSelf: "flex-start", fontSize: 20, fontWeight: "bold", marginBottom: 8, color: colors.text },
+  heading: {
+    alignSelf: "flex-start",
+    fontSize: 20,
+    fontWeight: "bold",
+    marginBottom: 8,
+    color: colors.text,
+  },
   description: { alignSelf: "stretch", lineHeight: 22, color: colors.text },
   buttons: { alignSelf: "stretch", marginTop: 16, gap: 8 },
 });
