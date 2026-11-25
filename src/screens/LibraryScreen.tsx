@@ -1,10 +1,26 @@
-import React, { useState, useCallback } from "react";
-import { View, Text, FlatList, Alert, TouchableOpacity, StyleSheet, useWindowDimensions } from "react-native";
+import React, { useState, useCallback, useEffect } from "react";
+import {
+  View,
+  Text,
+  FlatList,
+  Alert,
+  TouchableOpacity,
+  StyleSheet,
+  useWindowDimensions,
+  Switch,
+  Button,
+} from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { getSavedBooks, removeBook, updateStatus } from "../database/database";
 import BookCard from "../components/BookCard";
 import { colors } from "../theme";
+import {
+  enableDailyReminder,
+  disableReminder,
+  isReminderOn,
+  sendTestReminder,
+} from "../services/reminders";
 
 const STATUSES = ["To read", "Reading", "Finished"];
 const FILTERS = ["All", ...STATUSES];
@@ -15,6 +31,27 @@ export default function LibraryScreen() {
   const [sortBy, setSortBy] = useState<"title" | "year">("title");
   const { width } = useWindowDimensions();
   const cardWidth = (width - 40 - 24) / 3;
+  const [reminderOn, setReminderOn] = useState(false);
+
+  useEffect(() => {
+    isReminderOn().then(setReminderOn);
+  }, []);
+
+  async function toggleReminder(value: boolean) {
+    if (value) {
+      const ok = await enableDailyReminder();
+      if (!ok) {
+        Alert.alert(
+          "Notifications are off",
+          "Allow notifications for this app in your phone settings.",
+        );
+        return;
+      }
+    } else {
+      await disableReminder();
+    }
+    setReminderOn(value);
+  }
 
   async function load() {
     setBooks(await getSavedBooks());
@@ -23,7 +60,7 @@ export default function LibraryScreen() {
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [])
+    }, []),
   );
 
   function openMenu(book: any) {
@@ -60,24 +97,30 @@ export default function LibraryScreen() {
     .sort((a, b) =>
       sortBy === "title"
         ? a.title.localeCompare(b.title)
-        : (b.year ?? 0) - (a.year ?? 0)
+        : (b.year ?? 0) - (a.year ?? 0),
     );
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
       <Text style={styles.title}>My Library</Text>
       <Text style={styles.count}>{shown.length} BOOKS</Text>
-
+  
       <View style={styles.row}>
         {FILTERS.map((f) => (
           <TouchableOpacity key={f} onPress={() => setFilter(f)}>
-            <Text style={[styles.chip, filter === f && styles.chipActive]}>{f}</Text>
+            <Text style={[styles.chip, filter === f && styles.chipActive]}>
+              {f}
+            </Text>
           </TouchableOpacity>
         ))}
       </View>
 
-      <TouchableOpacity onPress={() => setSortBy(sortBy === "title" ? "year" : "title")}>
-        <Text style={styles.sort}>Sort by: {sortBy === "title" ? "Title (A-Z)" : "Year (newest)"}</Text>
+      <TouchableOpacity
+        onPress={() => setSortBy(sortBy === "title" ? "year" : "title")}
+      >
+        <Text style={styles.sort}>
+          Sort by: {sortBy === "title" ? "Title (A-Z)" : "Year (newest)"}
+        </Text>
       </TouchableOpacity>
 
       {shown.length === 0 && <Text>No books here yet.</Text>}
@@ -97,14 +140,44 @@ export default function LibraryScreen() {
           </View>
         )}
       />
+
+      <View style={styles.reminderRow}>
+        <Text style={{ color: colors.text }}>
+          Daily reading reminder (8 PM)
+        </Text>
+        <Switch
+          value={reminderOn}
+          onValueChange={toggleReminder}
+          trackColor={{ true: colors.accent }}
+        />
+      </View>
+      <Button
+        title="Send test reminder (5 s)"
+        color={colors.accent}
+        onPress={sendTestReminder}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingHorizontal: 20, backgroundColor: colors.background },
-  title: { fontSize: 28, fontWeight: "bold", color: colors.text, marginBottom: 20 },
-  count: { color: colors.mutedText, marginTop: 4, marginBottom: 12, fontSize: 12 },
+  container: {
+    flex: 1,
+    paddingHorizontal: 20,
+    backgroundColor: colors.background,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: "bold",
+    color: colors.text,
+    marginBottom: 20,
+  },
+  count: {
+    color: colors.mutedText,
+    marginTop: 4,
+    marginBottom: 12,
+    fontSize: 12,
+  },
   row: { flexDirection: "row", gap: 8, marginBottom: 8 },
   chip: {
     paddingHorizontal: 12,
@@ -116,5 +189,16 @@ const styles = StyleSheet.create({
   },
   chipActive: { backgroundColor: colors.accent, color: "#fff" },
   sort: { color: colors.accent, marginBottom: 12 },
-  status: { color: colors.accent, fontSize: 12, marginTop: -10, marginBottom: 12 },
+  status: {
+    color: colors.accent,
+    fontSize: 12,
+    marginTop: -10,
+    marginBottom: 12,
+  },
+  reminderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 5,
+  },
 });
