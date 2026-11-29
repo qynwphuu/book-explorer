@@ -13,6 +13,7 @@ Book Explorer is a mobile app for discovering, searching, and saving books. It s
 - **Expo Haptics** for tactile feedback
 - **Open Library API** for book data, covers, descriptions, categories, and searches
 - **Expo Vector Icons** for interface icons
+- **Expo Sharing and FileSystem** for sharing library
 
 ## Materials
 
