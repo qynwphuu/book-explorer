@@ -21,6 +21,7 @@ import {
   isReminderOn,
   sendTestReminder,
 } from "../services/reminders";
+import { shareLibrary } from "../services/exportLibrary";
 
 const STATUSES = ["To read", "Reading", "Finished"];
 const FILTERS = ["All", ...STATUSES];
@@ -63,6 +64,15 @@ export default function LibraryScreen() {
     }, []),
   );
 
+  async function handleShare() {
+  const result = await shareLibrary(books);
+  if (result === "empty") {
+    Alert.alert("Nothing to share", "Save some books first.");
+  } else if (result === "unavailable") {
+    Alert.alert("Sharing not available", "This device can't open the share sheet.");
+  }
+}
+
   function openMenu(book: any) {
     Alert.alert(book.title, "What do you want to do?", [
       ...STATUSES.map((s) => ({
@@ -104,7 +114,10 @@ export default function LibraryScreen() {
     <SafeAreaView style={styles.container} edges={["top"]}>
       <Text style={styles.title}>My Library</Text>
       <Text style={styles.count}>{shown.length} BOOKS</Text>
-  
+      <TouchableOpacity onPress={handleShare}>
+        <Text style={styles.count}>Share Library</Text>
+      </TouchableOpacity>
+
       <View style={styles.row}>
         {FILTERS.map((f) => (
           <TouchableOpacity key={f} onPress={() => setFilter(f)}>
